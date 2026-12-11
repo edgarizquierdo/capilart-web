@@ -1,0 +1,112 @@
+name: IndexNow - CapilArt BCN
+
+on:
+  workflow_run:
+    workflows: ["pages-build-deployment", "pages build and deployment"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  indexnow:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Notify IndexNow
+        env:
+          INDEXNOW_KEY: "1d4375f1ba0a4637947d7c3fbcc5ccb8"
+          WEBSITE: "https://capilartbcn.com"
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import subprocess
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          website = os.environ["WEBSITE"]
+          key = os.environ["INDEXNOW_KEY"]
+          event = os.environ["EVENT_NAME"]
+
+          namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          sitemap = ET.parse("sitemap.xml")
+          all_urls = {
+              node.text.strip()
+              for node in sitemap.findall(".//s:url/s:loc", namespace)
+              if node.text and node.text.startswith(website + "/")
+          }
+
+          if event == "workflow_dispatch":
+              urls = sorted(all_urls)
+          else:
+              changed = subprocess.check_output(
+                  ["git", "diff", "--name-only", "HEAD^", "HEAD"],
+                  text=True
+              ).splitlines()
+
+              selected = set()
+
+              for path in changed:
+                  if path == "index.html":
+                      selected.add(website + "/")
+                  elif path.endswith("/index.html"):
+                      selected.add(
+                          website + "/" + path[:-len("index.html")]
+                      )
+                  elif path.endswith(".html"):
+                      selected.add(website + "/" + path)
+
+              urls = sorted(selected & all_urls)
+
+          if not urls:
+              print("No hay paginas HTML actualizadas.")
+              raise SystemExit(0)
+
+          key_url = website + "/" + key + ".txt"
+
+          with urllib.request.urlopen(key_url, timeout=30) as response:
+              published_key = response.read().decode().strip()
+
+          if published_key != key:
+              raise RuntimeError("La clave publicada no coincide.")
+
+          payload = {
+              "host": "capilartbcn.com",
+              "key": key,
+              "keyLocation": key_url,
+              "urlList": urls
+          }
+
+          print("URLs enviadas:")
+          for url in urls:
+              print(url)
+
+          request = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json; charset=utf-8"},
+              method="POST"
+          )
+
+          with urllib.request.urlopen(request, timeout=60) as response:
+              print("IndexNow HTTP:", response.status)
+              if response.status not in (200, 202):
+                  raise RuntimeError("Respuesta inesperada de IndexNow")
+
+          print("Envio completado.")
+          PY
