@@ -57,3 +57,6 @@
 .ac-discover .ac-guide-links a:last-child{border-bottom:0;padding-bottom:0}
 .ac-discover .ac-guide-links span{flex:none}
 @media(max-width:600px){.ac-discover-benefits{grid-template-columns:1fr}.ac-discover-offer .ac-button{box-sizing:border-box;max-width:100%;text-align:center}.ac-discover .ac-guide-links a{font-size:.95rem}}
+
+/* Compact curriculum illustration */
+.academy-page .ac-curriculum-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:12px}.ac-curriculum-intro h2{font-size:clamp(29px,4vw,46px);margin:8px 0 14px}.ac-curriculum-intro p{color:#ddd4c6}.ac-curriculum-intro figure{margin:0;width:100%;max-width:320px;justify-self:end}.academy-page .ac-curriculum-intro img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:none}.ac-curriculum-intro figcaption{font-size:.75rem;line-height:1.4;color:#c6bbab;margin-top:8px;text-align:right}@media(max-width:720px){.academy-page .ac-curriculum-intro{grid-template-columns:1fr;gap:12px}.ac-curriculum-intro figure{justify-self:start;max-width:280px}.ac-curriculum-intro figcaption{text-align:left}}
